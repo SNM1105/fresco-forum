@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
 
 export default function LoginContent() {
   const [mode, setMode] = useState("signup");
@@ -138,6 +139,15 @@ export default function LoginContent() {
               >
                 Resend verification email
               </button>
+            )}
+
+            {mode === "login" && (
+              <Link
+                href="/forgot-password"
+                className="text-xs text-lapis text-right hover:underline"
+              >
+                Forgot your password?
+              </Link>
             )}
 
             <button
