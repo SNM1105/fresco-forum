@@ -1,5 +1,5 @@
 -- ============================================================
--- FRESCO FORUM — FUNCTIONS & TRIGGERS
+-- SCREW YOUR SLOP — FUNCTIONS & TRIGGERS
 -- Run after schema.sql, before policies.sql.
 -- ============================================================
 

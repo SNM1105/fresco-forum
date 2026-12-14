@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getCurrentUserProfile, updateProfile } from "@/lib/actions/profile";
-import { createClient } from "@/lib/supabase/client";
-import Image from "next/image";
+import { getProfileMediaUrl } from "@/components/ui";
 
 function PositionControl({ label, position, onChange }) {
   const [x = 50, y = 50] = position.split(" ").map((value) => Number.parseInt(value, 10));
@@ -34,7 +33,6 @@ function PositionControl({ label, position, onChange }) {
 
 export default function EditProfilePage() {
   const router = useRouter();
-  const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -58,20 +56,9 @@ export default function EditProfilePage() {
   }, []);
 
   async function loadProfile() {
-    const supabase = createClient();
-    
-    // Check if user is logged in
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      router.push("/login");
-      return;
-    }
-
-    setUser(session.user);
-
-    // Get current profile
     const result = await getCurrentUserProfile();
     if (result.error) {
+      if (result.error === "Not authenticated") router.replace("/login?next=/profile/edit");
       setError(result.error);
       setLoading(false);
       return;
@@ -88,10 +75,10 @@ export default function EditProfilePage() {
     
     // Set avatar preview if exists
     if (result.profile.avatar_url) {
-      setAvatarPreview(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-media/${result.profile.avatar_url}`);
+      setAvatarPreview(getProfileMediaUrl(result.profile.avatar_url));
     }
     if (result.profile.banner_url) {
-      setBannerPreview(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-media/${result.profile.banner_url}`);
+      setBannerPreview(getProfileMediaUrl(result.profile.banner_url));
     }
     
     setLoading(false);
@@ -160,8 +147,8 @@ export default function EditProfilePage() {
     return <div className="p-6 text-center">Loading...</div>;
   }
 
-  if (!user) {
-    return <div className="p-6 text-center">Please sign in to edit your profile.</div>;
+  if (!profile) {
+    return <div className="p-6 text-center">{error || "Please sign in to edit your profile."}</div>;
   }
 
   return (

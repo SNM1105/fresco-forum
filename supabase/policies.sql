@@ -1,5 +1,5 @@
 -- ============================================================
--- FRESCO FORUM — ROW LEVEL SECURITY
+-- SCREW YOUR SLOP — ROW LEVEL SECURITY
 -- Run after schema.sql and functions.sql.
 -- ============================================================
 

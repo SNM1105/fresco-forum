@@ -1,57 +1,36 @@
-# Fresco Forum
+# Screw Your Slop / Fresco Forum — review copy
 
-Student forum for art and politics — Next.js 14 (App Router) + Tailwind + Supabase.
+Student creative commons built with Next.js App Router, Tailwind and Supabase.
+This is a separate, source-only refactor of the uploaded project. No database or deployment was changed.
 
-## Setup
+## Run locally (existing Supabase project)
+1. Extract into a **new folder**. Do not overwrite your original repository.
+2. Copy your own local `.env.local` into this folder (only the public Supabase URL and anon key are required by this copy). Never commit it. Rotate the exposed service-role key if it was real; this copy no longer references it.
+3. Run `npm ci` and `npm run dev`. Visit http://localhost:3000.
+4. If you want to merge changes into your Git project, compare the folders and copy the desired files into your existing repository (keep its .git).
+5. For a fresh database only: use `supabase/schema.sql`, `functions.sql`, `policies.sql`, `storage.sql` in that order. Do not rerun the schema against an existing database.
 
-1. **Create a Supabase project** at supabase.com.
-2. **Run the SQL files in order**, in the Supabase SQL editor:
-   - `supabase/schema.sql`
-   - `supabase/functions.sql`
-   - `supabase/policies.sql`
-   - `supabase/storage.sql`
-   - `supabase/profile-media-policies.sql` (when updating an existing project)
-   - `supabase/profile-media-position.sql` (when updating an existing project)
-3. **Configure email auth**: Supabase dashboard → Authentication → Providers → Email. Keep email confirmation enabled for school-email verification.
-4. **Copy env vars**: `cp .env.local.example .env.local` and fill in your project URL, anon key, and service role key.
-5. `npm install`
-6. `npm run dev`
+## Changes
+- All activity, Studio and Commons tabs; image-first Studio cards, same routes/categories/branding.
+- Shared server-side post projection and batched vote lookup across feed, search and profiles; includes missing author IDs.
+- Server-rendered post cards and post detail; client code limited to actions and comment interaction. No initial browser-to-server-action fetch waterfall on the detail route.
+- One shared media component displays MP4 correctly and uses lazy loading in listings.
+- Shared voting controls, persisted current votes, error feedback, enabled comment votes, router refresh rather than full-page reload.
+- Removed unused git npm dependency, duplicated tutorial, old codebase analysis, build log, unused admin client, unused styles and accidental directories.
+- Limited listing size to 30 and detail comments to latest 100. Pagination still needs implementing.
+- Server Actions body size raised to 30 MB for local/self-hosted development. A hosting platform may have a lower request limit; large files need direct secure Storage uploads.
 
-## Deploying to Vercel
+## Important before deployment
+The supplied database files have significant authorization gaps. Review `supabase/review/hardening-draft.sql` with a staging Supabase copy before using it. It is a **draft**, not an executed or verified migration. It narrows sensitive writes and fixes comment counts but is not a complete security audit. Existing RLS policies allow profile role changes, user approval of their own pending posts, and direct manipulation of scores. A public Storage bucket can expose pending post media by URL. Student email verification and admission need to be properly enforced; current signup allows non-school addresses. Decide if reading should be public or restricted to members.
 
-In the Vercel project, open **Settings -> Environment Variables** and add these variables for the **Production** environment (and Preview if you use preview deployments):
+No new schema is required for the new UI. Workshop, study hall, project revisions, collaboration and structured feedback are suggested next features, not implemented.
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
+## Verification
+All authored JavaScript/JSX parsed with the supplied Next.js Babel parser; imports and ZIP contents checked. A production build and live Supabase tests could not be completed in this environment: the archive contained Windows-specific dependencies, and offline npm installation lacked uncached packages. The supplied Next.js version was retained; audit and update dependencies before deployment. No credentials, .git, node_modules or .next included.
 
-Use the values from Supabase **Project Settings -> API**. `.env.local` is ignored by git and is not available to Vercel. After saving the variables, create a new deployment so Next.js rebuilds with them. The service role key must remain server-only and must not be prefixed with `NEXT_PUBLIC_`.
-
-To make yourself a moderator for testing, run in the SQL editor:
-
-```sql
-update profiles set account_type = 'moderator' where username = 'your_username';
-```
-
-## What's wired up vs. what's a stub
-
-**Real, end-to-end:**
-
-- Signup/login with email and password, with automatic school verification by email domain (`school_domains` table)
-- Feed with sort (new/popular/most discussed) and category filtering, reading real Supabase rows
-- Voting (upvote/downvote/un-vote), server-side, with score kept in sync by a DB trigger
-- Create post, with political categories automatically routed to `pending_review` by a DB trigger — **not** trusted from the client
-- File upload to Supabase Storage with client + server size/type checks
-- Reporting a post
-- Profile pages by username
-- Explore page (art grid + basic ilike search)
-- Moderator dashboard: approve/remove pending posts, view open reports — every action requires a reason and is logged to `mod_actions`
-
-**Stubbed / next steps:**
-
-- Comment threads (schema and RLS exist; no UI yet)
-- Image dimension check is client-side only for now — note in `lib/actions/posts.js` on where a server-side probe would go
-- Ban/suspend enforcement on login (currently just sets `is_banned`; you'd add a check in `middleware.js` or a login-time gate)
-- Organization/sponsor account flow (schema exists — `organization_details` — no signup UI)
-- Full-text search (current search is `ilike`; fine for an MVP, swap for a `tsvector` column + GIN index before it gets slow)
-- Reputation is currently just `vote_score` on the user's own posts/comments summed manually — decide on a real formula and whether it's a live trigger or a scheduled job before this matters
+## Smoke test on your computer
+- Feed, Studio, Commons, category filters; explore/search (including punctuation), mobile navigation and profile pages.
+- Create text, image and MP4 posts; confirm pending moderation message.
+- Sign in, vote, revisit the page, switch and clear votes, comment and vote on comments.
+- Check author-only removal; report a post; moderator queue and pending post approval. Test student vs moderator roles against a staging DB.
+- Edit profile and upload avatar/banner. Test actual hosting file-size limits.

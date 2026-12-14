@@ -68,7 +68,8 @@ export default function LoginContent() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) return setError(error.message);
-    router.push(params.get("next") || "/feed");
+    const next = params.get("next");
+    router.push(next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/feed");
     router.refresh();
   };
 

@@ -1,4 +1,6 @@
+import { storageUrl } from "@/lib/media";
 import {
+  BadgeCheck,
   Atom,
   BookOpen,
   BriefcaseBusiness,
@@ -24,6 +26,7 @@ import {
 const GROUP_COLOR = { art: "text-sienna", politics: "text-lapis", life: "text-verdigris" };
 
 const STUDY_ICONS = [
+  { terms: ["computation arts", "computer", "software", "programming", "data", "technology", "informatics"], icon: Code2 },
   { terms: ["film", "cinema", "movie", "screenwriting"], icon: Film },
   { terms: ["art", "design", "graphic", "visual", "fashion", "architecture"], icon: Palette },
   { terms: ["music", "sound", "audio"], icon: Music2 },
@@ -35,7 +38,6 @@ const STUDY_ICONS = [
   { terms: ["science", "chemistry", "physics"], icon: FlaskConical },
   { terms: ["astronomy", "astrophysics", "space"], icon: Atom },
   { terms: ["medicine", "nursing", "health", "psychology", "kinesiology"], icon: HeartPulse },
-  { terms: ["computation arts", "computer", "software", "programming", "data", "technology", "informatics"], icon: Code2 },
   { terms: ["math", "mathematics", "statistics"], icon: Calculator },
   { terms: ["business", "commerce", "marketing", "finance", "accounting", "economics"], icon: BriefcaseBusiness },
   { terms: ["law", "legal", "political science", "politics", "government"], icon: Gavel },
@@ -54,7 +56,7 @@ function getStudyIcon(program) {
 
 export function getProfileMediaUrl(path) {
   if (!path || path.startsWith("http") || path.startsWith("data:")) return path;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-media/${path}`;
+  return storageUrl("profile-media", path);
 }
 
 export function Avatar({ name = "?", url, size = 36, verified, program, position = "50% 50%", scale = 100 }) {
@@ -78,7 +80,7 @@ export function Avatar({ name = "?", url, size = 36, verified, program, position
       )}
       {verified && (
         <div className="absolute -bottom-0.5 -right-0.5 rounded-full bg-white p-[1px] text-lapis">
-          {/* BadgeCheck rendered by caller if lucide import is needed inline */}
+          <BadgeCheck size={12} aria-label="Verified" />
         </div>
       )}
       {StudyIcon && (

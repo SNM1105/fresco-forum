@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { POST_SELECT, getViewer, getVotes } from "@/lib/post-queries";
 import PostCard from "@/components/PostCard";
 import { Avatar, getProfileMediaUrl } from "@/components/ui";
 import { notFound } from "next/navigation";
@@ -17,21 +18,16 @@ export default async function ProfilePage({ params }) {
   if (!profile) notFound();
 
   // Get current user to check if this is their own profile
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getViewer();
   const isOwnProfile = user?.id === profile.id;
 
   const { data: posts } = await supabase
     .from("posts")
-    .select(
-      `id, title, body, image_path, status, vote_score, comment_count, created_at,
-       categories ( key, label, category_group ),
-      profiles ( username, display_name, avatar_url, school, program )`
-    )
+    .select(POST_SELECT)
     .eq("author_id", profile.id)
     .eq("status", "published")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }).limit(30);
+  const votes = await getVotes(supabase, user?.id, posts);
 
   return (
     <div className="flex-1 min-w-0 max-w-3xl">
@@ -70,14 +66,14 @@ export default async function ProfilePage({ params }) {
           <div className="flex items-center gap-5 mt-4 pt-4 border-t border-line">
             <div><span className="font-mono font-semibold text-sm text-ink">{profile.reputation}</span>
               <span className="text-xs ml-1 text-ink-faint">reputation</span></div>
-            <div><span className="font-mono font-semibold text-sm text-ink">{posts?.length || 0}</span>
-              <span className="text-xs ml-1 text-ink-faint">posts</span></div>
+            <div><span className="font-mono font-semibold text-sm text-ink">{posts?.length === 30 ? "30+" : posts?.length || 0}</span>
+              <span className="text-xs ml-1 text-ink-faint">recent posts</span></div>
           </div>
         </div>
       </div>
 
       <div className="flex flex-col gap-4">
-        {posts?.map((p) => <PostCard key={p.id} post={p} currentUserId={user?.id} />)}
+        {posts?.map((p) => <PostCard key={p.id} post={p} currentUserId={user?.id} currentUserVote={votes[p.id] || 0} />)}
         {posts?.length === 0 && <p className="text-sm text-ink-faint text-center py-12">No posts yet.</p>}
       </div>
     </div>

@@ -1,112 +1,33 @@
-"use client";
-
-import { useState, useTransition } from "react";
 import Link from "next/link";
-import { castVote } from "@/lib/actions/votes";
-import { fileReport } from "@/lib/actions/reports";
-import { deletePost } from "@/lib/actions/posts";
 import { Avatar, CategoryLabel } from "./ui";
+import PostMedia from "./PostMedia";
+import PostActions, { VoteControls } from "./PostActions";
 
-export default function PostCard({ post, currentUserVote = 0, currentUserId = null }) {
-  const [score, setScore] = useState(post.vote_score);
-  const [myVote, setMyVote] = useState(currentUserVote);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [, startTransition] = useTransition();
-  const isArt = post.categories.category_group === "art";
-
-  const vote = (next) => {
-    const applied = myVote === next ? 0 : next;
-    setScore(score - myVote + applied);
-    setMyVote(applied);
-    startTransition(() => {
-      castVote({ targetType: "post", targetId: post.id, value: applied, path: "/feed" });
-    });
-  };
-
-  const report = () => {
-    const reason = window.prompt("What's wrong with this post?");
-    if (reason) fileReport({ targetType: "post", targetId: post.id, reason });
-  };
-
-  const handleDelete = async () => {
-    if (!confirm("Delete this post? This cannot be undone.")) return;
-    
-    setIsDeleting(true);
-    const result = await deletePost(post.id);
-    if (result.error) {
-      alert(result.error);
-      setIsDeleting(false);
-    } else {
-      window.location.reload();
-    }
-  };
-
-  const imageUrl = post.image_path
-    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/post-media/${post.image_path}`
-    : null;
+export default function PostCard({ post, currentUserVote = 0, currentUserId = null, detail = false }) {
+  const category = post.categories;
+  const author = post.profiles;
+  const art = category?.category_group === "art";
 
   return (
-    <article className="rounded-md overflow-hidden border border-line bg-card hover:shadow-md transition-shadow">
-      {isArt && <div className="h-[3px] bg-sienna" />}
-      <div className="p-4 sm:p-5 flex gap-4">
-        <div className="flex flex-col items-center gap-1 pt-1 flex-shrink-0">
-          <button onClick={() => vote(1)} aria-label="Upvote" className="p-0.5 rounded hover:bg-black/5">
-            <span className={myVote === 1 ? "text-sienna" : "text-ink-faint"}>▲</span>
-          </button>
-          <span className="font-mono text-xs font-medium text-ink">{score}</span>
-          <button onClick={() => vote(-1)} aria-label="Downvote" className="p-0.5 rounded hover:bg-black/5">
-            <span className={myVote === -1 ? "text-lapis" : "text-ink-faint"}>▼</span>
-          </button>
+    <article className={`overflow-hidden border border-line bg-card rounded-md flex flex-col ${art ? "border-t-[3px] border-t-sienna" : ""}`}>
+      {art && post.image_path && <PostMedia path={post.image_path} title={post.title} detail={detail} />}
+      <div className="p-4 sm:p-5 flex flex-col grow">
+        <div className="flex items-center justify-between mb-2">
+          <CategoryLabel group={category?.category_group} label={category?.label || "Post"} />
+          {post.status === "pending_review" && <span className="font-mono text-[10px] text-lapis">AWAITING REVIEW</span>}
         </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-1.5">
-            <CategoryLabel group={post.categories.category_group} label={post.categories.label} />
-            {post.status === "pending_review" && (
-              <span className="font-mono text-[10px] text-lapis">AWAITING REVIEW</span>
-            )}
-          </div>
-
-          <Link href={`/post/${post.id}`}>
-            <h3 className="font-display font-semibold text-lg leading-snug mb-1 text-ink">{post.title}</h3>
-          </Link>
-          {post.body && <p className="text-sm leading-relaxed mb-3 text-ink-soft line-clamp-3">{post.body}</p>}
-
-          {imageUrl && (
-            <div className="mb-3 rounded overflow-hidden border border-line">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imageUrl} alt="" className="w-full object-cover" style={{ maxHeight: 420 }} />
-            </div>
-          )}
-
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <Link href={`/profile/${post.profiles.username}`} className="flex items-center gap-2 group">
-              <Avatar name={post.profiles.display_name || post.profiles.username} url={post.profiles.avatar_url} program={post.profiles.program} position={post.profiles.avatar_position} scale={post.profiles.avatar_scale} size={22} />
-              <span className="text-xs text-ink-soft">
-                <span className="font-medium group-hover:underline text-ink">
-                  {post.profiles.display_name || post.profiles.username}
-                </span>
-                {post.profiles.school ? ` · ${post.profiles.school}` : ""}
-              </span>
-            </Link>
-            <div className="flex items-center gap-3">
-              <Link href={`/post/${post.id}`} className="text-xs text-ink-faint">
-                {post.comment_count} comments
-              </Link>
-              {currentUserId === post.author_id && (
-                <button 
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                  className="text-xs text-sienna hover:underline disabled:opacity-50"
-                >
-                  {isDeleting ? "Deleting..." : "Delete"}
-                </button>
-              )}
-              <button onClick={report} className="text-xs text-ink-faint hover:underline">
-                Report
-              </button>
-            </div>
-          </div>
+        {detail ? <h1 className="font-display font-semibold text-3xl leading-snug mb-2">{post.title}</h1> :
+          <Link href={`/post/${post.id}`} className="hover:underline"><h2 className="font-display font-semibold text-xl leading-snug mb-2">{post.title}</h2></Link>}
+        {post.body && <p className={`text-sm leading-relaxed mb-3 text-ink-soft whitespace-pre-wrap break-words ${detail ? "" : "line-clamp-3"}`}>{post.body}</p>}
+        {!art && post.image_path && <div className="mb-3"><PostMedia path={post.image_path} title={post.title} detail={detail} /></div>}
+        {author && <Link href={`/profile/${author.username}`} className="flex items-center gap-2 mb-4 group">
+          <Avatar name={author.display_name || author.username} url={author.avatar_url} program={author.program} position={author.avatar_position} scale={author.avatar_scale} size={28} />
+          <span className="text-xs text-ink-soft"><span className="font-semibold group-hover:underline text-ink">{author.display_name || author.username}</span>{author.school ? ` · ${author.school}` : ""}</span>
+        </Link>}
+        <div className="mt-auto pt-3 border-t border-line flex items-center justify-between gap-3 flex-wrap">
+          <VoteControls key={`${post.vote_score}-${currentUserVote}`} id={post.id} score={post.vote_score} vote={currentUserVote} signedIn={!!currentUserId} art={art} />
+          <Link href={`/post/${post.id}${detail ? "#comments" : ""}`} className="text-xs font-medium text-ink-soft hover:underline">{post.comment_count} {art ? "responses" : "comments"}</Link>
+          <PostActions id={post.id} ownPost={currentUserId === post.author_id} signedIn={!!currentUserId} detail={detail} />
         </div>
       </div>
     </article>

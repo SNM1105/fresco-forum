@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { createPost } from "@/lib/actions/posts";
 import { Pill } from "./ui";
 
@@ -11,8 +11,9 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "video/mp4"];
 export default function CreatePostForm({ categories }) {
   const [categoryKey, setCategoryKey] = useState(categories[0]?.key);
   const [fileError, setFileError] = useState(null);
+  const [checking, setChecking] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
   const selected = categories.find((c) => c.key === categoryKey);
   const grouped = {
@@ -29,6 +30,8 @@ export default function CreatePostForm({ categories }) {
   };
 
   const onFileChange = async (e) => {
+    setChecking(true);
+    try {
     const file = e.target.files?.[0];
     setFileError(null);
     if (!file) return;
@@ -39,23 +42,29 @@ export default function CreatePostForm({ categories }) {
     if (file.type.startsWith("image/")) {
       const dims = await new Promise((resolve) => {
         const img = new Image();
-        img.onload = () => resolve({ w: img.width, h: img.height });
-        img.src = URL.createObjectURL(file);
+        const url = URL.createObjectURL(file);
+        img.onload = () => { URL.revokeObjectURL(url); resolve({ w: img.width, h: img.height }); };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
       });
+      if (!dims) return setFileError("This image could not be opened.");
       if (dims.w > MAX_DIMENSION || dims.h > MAX_DIMENSION) {
         setFileError(`Image is too large — max ${MAX_DIMENSION}px on a side.`);
       }
     }
+    } finally { setChecking(false); }
   };
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
+    if (checking || pending || fileError) return;
     setFormError(null);
     const formData = new FormData(e.target);
-    startTransition(async () => {
+    setPending(true);
+    try {
       const result = await createPost(formData);
       if (result?.error) setFormError(result.error);
-    });
+    } finally { setPending(false); }
   };
 
   return (
@@ -116,6 +125,7 @@ export default function CreatePostForm({ categories }) {
           name="image"
           accept={ALLOWED_TYPES.join(",")}
           onChange={onFileChange}
+          disabled={checking || pending}
           className="text-xs text-ink-soft"
         />
         <p className="text-[11px] text-ink-faint mt-1">
@@ -129,7 +139,7 @@ export default function CreatePostForm({ categories }) {
       <div className="flex items-center gap-3 pt-2">
         <button
           type="submit"
-          disabled={pending || !!fileError}
+          disabled={pending || checking || !!fileError}
           className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-sienna disabled:opacity-60"
         >
           {pending ? "Publishing…" : "Publish"}

@@ -1,5 +1,5 @@
 -- ============================================================
--- FRESCO FORUM — STORAGE BUCKETS
+-- SCREW YOUR SLOP — STORAGE BUCKETS
 -- Run after policies.sql. Enforces file size/type limits at the
 -- bucket level (belt) in addition to client-side checks (suspenders).
 -- ============================================================

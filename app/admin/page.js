@@ -1,47 +1,129 @@
+
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import ModQueue from "@/components/ModQueue";
 
 export default async function AdminPage() {
   const supabase = createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
   if (!user) redirect("/login?next=/admin");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("account_type")
-    .eq("id", user.id)
-    .single();
+  const { data: allowed } = await supabase.rpc(
+    "is_moderator",
+    { check_id: user.id }
+  );
 
-  if (!profile || !["moderator", "admin"].includes(profile.account_type)) {
-    redirect("/feed");
-  }
+  if (!allowed) redirect("/feed");
 
-  const { data: pendingPosts } = await supabase
-    .from("posts")
-    .select("id, title, created_at, category_key, profiles ( username )")
-    .eq("status", "pending_review")
-    .order("created_at");
+  const [posts, history, reports] = await Promise.all([
+    supabase
+      .from("posts")
+      .select(`
+        id,
+        title,
+        body,
+        image_path,
+        author_id,
+        created_at,
+        category_key,
+        profiles(username)
+      `)
+      .eq("status", "pending_review")
+      .order("created_at")
+      .limit(100),
 
-  const { data: openReports } = await supabase
-    .from("reports")
-    .select("id, target_type, target_id, reason, created_at, profiles ( username )")
-    .eq("status", "open")
-    .order("created_at");
+    supabase
+      .from("mod_actions")
+      .select(`
+        id,
+        action,
+        target_type,
+        target_id,
+        reason,
+        evidence_url,
+        created_at,
+        profiles(username)
+      `)
+      .order("created_at", { ascending: false })
+      .limit(100),
+
+    supabase
+      .from("reports")
+      .select(`
+        id,
+        target_type,
+        target_id,
+        reason,
+        status,
+        created_at,
+        profiles(username)
+      `)
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ]);
+
+  if (posts.error || history.error || reports.error) {
+  throw new Error(
+    posts.error?.message ||
+    history.error?.message ||
+    reports.error?.message
+  );
+}
+
+  const pendingPosts = await Promise.all(
+    posts.data.map(async (post) => {
+      let mediaUrl = null;
+
+      if (post.image_path) {
+        const { data } = await supabase.storage
+          .from("post-media")
+          .createSignedUrl(post.image_path, 300);
+
+        mediaUrl = data?.signedUrl || null;
+      }
+
+      return { ...post, mediaUrl };
+    })
+  );
 
   return (
-    <div className="min-h-screen bg-plaster">
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="font-display font-semibold text-2xl mb-1 text-ink">Moderation</h1>
-        <p className="text-sm mb-8 text-ink-soft">
-          Posts held for review, and reports waiting on a decision. Every action here logs a reason to
-          <code className="mx-1 text-lapis">mod_actions</code>.
+    <main className="min-h-screen bg-plaster">
+      <div className="max-w-6xl mx-auto px-4 py-8">
+
+        <Link
+          href="/feed"
+          className="text-sm text-lapis"
+        >
+          ← Back to commons
+        </Link>
+
+        <p className="font-mono text-xs uppercase tracking-widest mt-8 text-sienna-deep">
+          Trust & Safety / Staff Only
         </p>
 
-        <ModQueue pendingPosts={pendingPosts || []} openReports={openReports || []} />
+        <h1 className="font-display text-4xl font-bold mt-2">
+          Moderation Centre
+        </h1>
+
+        <p className="text-ink-soft mt-2 mb-8">
+          Review submissions, enforce community
+          guidelines and maintain a safe student community.
+          Every decision is recorded.
+        </p>
+
+        <ModQueue
+          pendingPosts={pendingPosts}
+          history={history.data}
+          reports={reports.data || []}
+          viewerId={user.id}
+        />
+
       </div>
-    </div>
+    </main>
   );
 }

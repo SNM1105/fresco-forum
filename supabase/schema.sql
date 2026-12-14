@@ -1,5 +1,5 @@
 -- ============================================================
--- FRESCO FORUM — CORE SCHEMA
+-- SCREW YOUR SLOP — CORE SCHEMA
 -- Run this in the Supabase SQL editor (or via `supabase db push`)
 -- before policies.sql and functions.sql.
 -- ============================================================
